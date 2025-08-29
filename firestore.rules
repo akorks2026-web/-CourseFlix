@@ -1,0 +1,122 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // إعداد أولي مؤقت - إزالة هذا بعد إعداد المدير
+    match /{document=**} {
+      allow read, write: if request.auth != null && 
+        request.auth.token.email == 'akorbs.b@gmail.com';
+    }
+    
+    // User data access rules
+    match /users/{userId} {
+      // Users can read/write their own data
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Admins can read all user data  
+      allow list, get: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Admin settings - allow creation for initial setup
+    match /admin-settings/{settingId} {
+      allow read: if true;
+      allow write: if request.auth != null && 
+        request.auth.token.email == 'akorbs.b@gmail.com';
+      allow write: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Reviews and ratings system
+    match /reviews/{reviewId} {
+      // Users can create reviews
+      allow create: if request.auth != null;
+      // Users can read approved reviews only (public)
+      allow read: if resource.data.approved == true;
+      // Admins can read all reviews and approve/reject
+      allow read, write: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Users can update their own reviews if still pending
+      allow update: if request.auth != null && 
+        request.auth.uid == resource.data.userId &&
+        resource.data.status == 'pending';
+    }
+    
+    // Courses - public read access, admin write access, rating stats update
+    match /courses/{courseId} {
+      allow read: if true;
+      allow write: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Allow rating statistics updates
+      allow update: if request.auth != null &&
+        (request.writeFields.hasAll(['averageRating', 'totalReviews', 'ratingCounts']) ||
+         request.writeFields.hasAll(['lastRatingUpdate']));
+    }
+    
+    // Categories - public read access, admin write access
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Testimonials - public read access, admin write access
+    match /testimonials/{testimonialId} {
+      allow read: if true;
+      allow write: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Theme settings for admin customization
+    match /settings/theme {
+      allow read: if true;
+      allow write: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Content management system
+    match /pages/{pageId} {
+      allow read: if true;
+      allow write: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // User progress tracking - users can access their own data
+    match /user_progress/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Admins can read all progress data
+      allow read: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Contact messages - allow creation by anyone, admin read access
+    match /contact-messages/{messageId} {
+      allow create: if true;
+      allow read: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Site settings - admin only
+    match /settings/{settingId} {
+      allow read, write: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Analytics data - admin only
+    match /analytics/{document} {
+      allow read, write: if request.auth != null && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+  }
+}
